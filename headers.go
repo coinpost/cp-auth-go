@@ -3,8 +3,22 @@ package cpauth
 import (
 	"net"
 	"net/http"
+	"net/netip"
 	"strings"
 )
+
+// Match cp-api-auth's IP allowlist rules. Only the proxy's X-Real-IP identifies the caller.
+func clientIP(headers http.Header) string {
+	values := headers.Values("X-Real-IP")
+	if len(values) != 1 {
+		return ""
+	}
+	ip, err := netip.ParseAddr(strings.TrimSpace(values[0]))
+	if err != nil || ip.Zone() != "" {
+		return ""
+	}
+	return ip.Unmap().String()
+}
 
 func forwardRequestHeaders(r *http.Request) http.Header {
 	headers := r.Header.Clone()
