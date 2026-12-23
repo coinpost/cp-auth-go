@@ -6,6 +6,7 @@ type ValidateRequest struct {
 	Scope      string `json:"scope"`
 	HTTPMethod string `json:"http_method,omitempty"`
 	URLPath    string `json:"url_path,omitempty"`
+	ClientIP   string `json:"client_ip,omitempty"`
 }
 
 // ValidateMode records which validation path was used.

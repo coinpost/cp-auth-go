@@ -319,12 +319,14 @@ func (c *Client) disabledResponse() ValidateResponse {
 }
 
 func (c *Client) validateRequest(r *http.Request, apiKey, scope string) (ValidateResponse, error) {
+	headers := forwardRequestHeaders(r)
 	return c.validate(r.Context(), ValidateRequest{
 		APIKey:     apiKey,
 		Scope:      scope,
 		HTTPMethod: extractHTTPMethod(r),
 		URLPath:    extractURLPath(r),
-	}, forwardRequestHeaders(r))
+		ClientIP:   clientIP(headers),
+	}, headers)
 }
 
 func (c *Client) extractAPIKey(ctx context.Context, r *http.Request, scope string) (string, error) {

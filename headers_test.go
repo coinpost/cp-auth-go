@@ -81,7 +81,7 @@ func TestRequestHeadersReachAuthService(t *testing.T) {
 						if err := json.Unmarshal(body, &payload); err != nil {
 							t.Errorf("invalid JSON body: %v", err)
 						}
-						if payload.APIKey != "test-key" || payload.Scope != "terminal" || payload.HTTPMethod != http.MethodPatch || payload.URLPath != "/api/data" {
+						if payload.ClientIP != "198.51.100.10" || payload.APIKey != "test-key" || payload.Scope != "terminal" || payload.HTTPMethod != http.MethodPatch || payload.URLPath != "/api/data" {
 							t.Errorf("unexpected payload: %+v", payload)
 						}
 						if r.Header.Get("Content-Type") != "application/json" || r.ContentLength != int64(len(body)) {
@@ -136,5 +136,39 @@ func TestForwardRequestHeadersClonesValues(t *testing.T) {
 	headers["X-Request-Id"][0] = "changed"
 	if r.Header.Get("X-Request-ID") != "original" {
 		t.Error("forwarded header values share storage with incoming headers")
+	}
+}
+
+func TestValidateClientIP(t *testing.T) {
+	for _, tt := range []struct {
+		name   string
+		values []string
+		want   string
+	}{
+		{"IPv6", []string{" 2001:db8::1 "}, "2001:db8::1"},
+		{"mapped IPv4", []string{"::ffff:192.0.2.1"}, "192.0.2.1"},
+		{"missing", nil, ""},
+		{"invalid", []string{"unknown"}, ""},
+		{"multiple", []string{"192.0.2.1", "192.0.2.2"}, ""},
+		{"zone", []string{"fe80::1%eth0"}, ""},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			r := httptest.NewRequest(http.MethodGet, "/", nil)
+			r.Header.Set("X-Forwarded-For", "192.0.2.10")
+			for _, value := range tt.values {
+				r.Header.Add("X-Real-IP", value)
+			}
+			body, err := json.Marshal(ValidateRequest{ClientIP: clientIP(forwardRequestHeaders(r))})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var fields map[string]string
+			if err := json.Unmarshal(body, &fields); err != nil {
+				t.Fatal(err)
+			}
+			if got, ok := fields["client_ip"]; got != tt.want || ok != (tt.want != "") {
+				t.Errorf("body = %s, want client_ip %q (omit if empty)", body, tt.want)
+			}
+		})
 	}
 }
